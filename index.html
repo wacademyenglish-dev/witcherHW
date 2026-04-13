@@ -1,0 +1,451 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>WolfStation Assignment: The Witcher Trials</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@400;600;700;900&family=Lora:ital,wght@0,400;0,500;0,600;1,400;1,500&display=swap" rel="stylesheet">
+    
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    colors: {
+                        darkBg: '#080808',
+                        witcherRed: '#9e0000',
+                        witcherRedDark: '#5a0000',
+                        silver: '#d3d3d3',
+                        steel: '#7a7a7a',
+                        goldMedallion: '#c2a153',
+                        parchment: '#e2d3b3'
+                    },
+                    fontFamily: {
+                        epic: ['Cinzel', 'serif'],
+                        lore: ['Lora', 'serif']
+                    }
+                }
+            }
+        }
+    </script>
+
+    <style>
+        body {
+            background-color: #080808;
+            color: #d3d3d3;
+            font-family: 'Lora', serif;
+            min-height: 100vh;
+            overflow-x: hidden;
+            touch-action: manipulation;
+            background-image: radial-gradient(circle at 50% 0%, #1a1a1a 0%, #050505 100%);
+        }
+
+        /* Partículas de Cinzas */
+        #particle-container { position: fixed; inset: 0; z-index: 0; pointer-events: none; }
+        .ember {
+            position: absolute;
+            border-radius: 50%;
+            pointer-events: none;
+            animation: floatEmber linear infinite;
+        }
+        @keyframes floatEmber {
+            0% { transform: translateY(110vh) scale(1); opacity: 0; }
+            20% { opacity: 0.8; }
+            80% { opacity: 0.8; }
+            100% { transform: translateY(-10vh) scale(0.5); opacity: 0; }
+        }
+
+        /* Painéis de Dark Fantasy */
+        .panel-tavern {
+            background: linear-gradient(135deg, rgba(20, 15, 10, 0.95) 0%, rgba(5, 5, 5, 0.98) 100%);
+            backdrop-filter: blur(15px);
+            border: 1px solid rgba(194, 161, 83, 0.3);
+            border-top: 3px solid #c2a153;
+            box-shadow: 0 20px 50px rgba(0,0,0,0.9);
+            border-radius: 4px;
+            position: relative;
+            z-index: 10;
+        }
+
+        /* Opções do Quiz */
+        .option-btn {
+            background: rgba(10, 10, 10, 0.8);
+            border: 1px solid #333;
+            color: #ccc;
+            padding: 1.25rem 1.5rem;
+            border-radius: 4px;
+            width: 100%;
+            text-align: left;
+            font-size: 1.2rem;
+            transition: all 0.3s;
+            cursor: pointer;
+            margin-bottom: 1rem;
+            display: flex;
+            align-items: center;
+            gap: 15px;
+            font-family: 'Lora', serif;
+        }
+
+        .option-btn:hover {
+            border-color: #c2a153;
+            background: rgba(194, 161, 83, 0.1);
+            color: #fff;
+            box-shadow: inset 0 0 15px rgba(194, 161, 83, 0.2);
+            transform: translateX(5px);
+        }
+
+        .option-btn.correct {
+            border-color: #c2a153;
+            background: rgba(194, 161, 83, 0.2);
+            color: #e5cd82;
+            box-shadow: 0 0 20px rgba(194, 161, 83, 0.3);
+        }
+
+        .option-btn.wrong {
+            border-color: #9e0000;
+            background: rgba(158, 0, 0, 0.2);
+            color: #ff6666;
+            box-shadow: 0 0 20px rgba(158, 0, 0, 0.4);
+            animation: shake 0.4s;
+        }
+
+        @keyframes shake { 
+            0%, 100% { transform: translateX(0); } 
+            25% { transform: translateX(-5px); } 
+            75% { transform: translateX(5px); } 
+        }
+
+        /* Botões Principais */
+        .btn-witcher {
+            background: linear-gradient(to bottom, #1f1f1f, #0a0a0a);
+            color: #d3d3d3;
+            font-family: 'Cinzel', serif;
+            font-weight: 700;
+            border: 1px solid #7a7a7a;
+            padding: 1.2rem 2.5rem;
+            text-transform: uppercase;
+            letter-spacing: 2px;
+            transition: all 0.3s ease;
+            position: relative;
+            overflow: hidden;
+            border-radius: 2px;
+            cursor: pointer;
+            box-shadow: 0 10px 20px rgba(0,0,0,0.5);
+        }
+
+        .btn-witcher:hover {
+            border-color: #d3d3d3;
+            color: #fff;
+            transform: translateY(-2px);
+            box-shadow: 0 15px 30px rgba(211, 211, 211, 0.2);
+        }
+
+        .btn-gold { border-color: #c2a153; color: #c2a153; }
+        .btn-gold:hover { border-color: #e5cd82; color: #fff; box-shadow: 0 0 20px rgba(194, 161, 83, 0.4); }
+
+        .trial-card { display: none; }
+        .trial-card.active { display: block; animation: fadeSlideIn 0.6s cubic-bezier(0.2, 0.8, 0.2, 1) forwards; }
+
+        @keyframes fadeSlideIn {
+            from { opacity: 0; transform: translateY(40px) scale(0.98); }
+            to { opacity: 1; transform: translateY(0) scale(1); }
+        }
+
+        .fade-in { animation: fadeIn 0.8s ease-in forwards; }
+        @keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
+
+        #progress-bar { transition: width 0.5s cubic-bezier(0.22, 1, 0.36, 1); }
+    </style>
+</head>
+<body class="p-4 md:p-8 relative">
+
+    <!-- FUNDO DE CINZAS -->
+    <div id="particle-container"></div>
+
+    <div class="max-w-4xl mx-auto relative z-10 pt-4 pb-20">
+        <!-- Cabeçalho / Progresso -->
+        <header class="text-center mb-12">
+            <h3 class="text-silver font-epic tracking-[0.4em] text-sm md:text-base mb-3 uppercase drop-shadow-[0_0_8px_rgba(211,211,211,0.5)]">WOLFSTATION ASSIGNMENT</h3>
+            <h1 class="text-5xl md:text-6xl font-epic font-bold text-white mb-8 drop-shadow-[0_5px_10px_rgba(0,0,0,0.8)]">THE PATH OF TRIALS</h1>
+            
+            <div class="w-full bg-black/80 h-2.5 rounded-full overflow-hidden border border-white/10 shadow-[inset_0_0_10px_rgba(0,0,0,0.8)]">
+                <div id="progress-bar" class="bg-goldMedallion h-full w-[0%] shadow-[0_0_15px_#c2a153]"></div>
+            </div>
+            <div class="flex justify-between items-center mt-4">
+                <p id="trial-counter" class="text-gray-400 font-epic tracking-widest uppercase text-sm">Contract 1 of 15</p>
+                <p class="text-gray-400 font-epic tracking-widest uppercase text-sm border border-goldMedallion/30 px-3 py-1 rounded bg-black/60"><i class="fas fa-book-dead text-witcherRed mr-2"></i> Passive Voice</p>
+            </div>
+        </header>
+
+        <!-- Container do Quiz -->
+        <div id="quiz-container">
+            <!-- Injetado via JS -->
+        </div>
+
+        <!-- Tela de Resultados -->
+        <div id="result-screen" class="hidden text-center fade-in pt-10">
+            <div class="panel-tavern p-12 md:p-24 border-t-4 border-t-goldMedallion">
+                <i class="fab fa-wolf-pack-battles text-8xl text-silver mb-10 drop-shadow-[0_0_40px_#d3d3d3]"></i>
+                <h1 class="text-6xl md:text-7xl font-epic font-bold text-white mb-6 uppercase tracking-widest">CONTRACT COMPLETE</h1>
+                <p class="text-2xl text-gray-300 mb-12 font-lore italic">You have survived the Path and proven your knowledge.</p>
+                <div class="text-3xl font-epic text-gray-400 mb-12 tracking-widest uppercase bg-black/80 p-10 rounded border border-goldMedallion/20 shadow-inner">
+                    Coins Earned: <br><span id="final-score" class="text-[6rem] text-goldMedallion font-bold mt-6 block drop-shadow-[0_0_20px_#c2a153]">0</span> <span class="text-2xl">/ 15</span>
+                </div>
+                <div id="feedback-message" class="text-2xl text-white font-lore mb-12 italic leading-relaxed"></div>
+                <button onclick="location.reload()" class="btn-witcher btn-gold w-full md:w-auto text-xl"><i class="fas fa-bed mr-3"></i> MEDITATE AND RETRY</button>
+            </div>
+        </div>
+
+    </div>
+
+    <script>
+        const quizData = [
+            { 
+                q: "Monsters ______ by Witchers for coin.", 
+                options: ["kill", "are killed", "is killed"], 
+                correct: 1,
+                rule: "Present Passive: 'Monsters' is plural, so we use 'are' + past participle 'killed'."
+            },
+            { 
+                q: "The silver sword ______ in Novigrad by a master blacksmith.", 
+                options: ["was forged", "is forge", "was forging"], 
+                correct: 0,
+                rule: "Past Passive: 'was' + past participle 'forged'. It refers to an action completed in the past."
+            },
+            { 
+                q: "What does it mean to 'lure' a monster?", 
+                options: ["To hit it with a sword", "To tempt or attract it into a trap", "To run away from it"], 
+                correct: 1,
+                rule: "Vocab: To 'lure' is to tempt a person or animal to do something or go somewhere."
+            },
+            { 
+                q: "The village ______ by the dragon yesterday.", 
+                options: ["is destroyed", "destroys", "was destroyed"], 
+                correct: 2,
+                rule: "Past Passive: The action happened 'yesterday' (past), and the village receives the action."
+            },
+            { 
+                q: "According to the lore, which weapon is used for monsters?", 
+                options: ["The Steel Sword", "The Silver Sword", "The Iron Axe"], 
+                correct: 1,
+                rule: "Lore: Silver is used to kill monsters. Steel is for humans."
+            },
+            { 
+                q: "Potions ______ by Witchers before a difficult fight.", 
+                options: ["are drunk", "is drank", "are drink"], 
+                correct: 0,
+                rule: "Present Passive: 'Potions' (plural) -> 'are' + past participle 'drunk'."
+            },
+            { 
+                q: "A written agreement for a Witcher to kill a monster is called a ______.", 
+                options: ["Lure", "Forge", "Contract"], 
+                correct: 2,
+                rule: "Vocab: A contract is a formal or legally binding agreement."
+            },
+            { 
+                q: "When was the curse lifted? The curse ______ lifted at midnight.", 
+                options: ["is", "was", "were"], 
+                correct: 1,
+                rule: "Past Passive: 'The curse' is singular, and the question asks 'When was...', so we reply with 'was'."
+            },
+            { 
+                q: "According to the Bestiary, Noonwraiths are created when...", 
+                options: ["Young women die violent deaths before their weddings.", "A griffin loses its nest.", "A Witcher breaks a contract."], 
+                correct: 0,
+                rule: "Lore: Noonwraiths are specters of women who suffered a tragic death before marriage."
+            },
+            { 
+                q: "Transform into Passive: 'A monster killed the merchant.' -> 'The merchant ______ by a monster.'", 
+                options: ["is killed", "were killed", "was killed"], 
+                correct: 2,
+                rule: "Past Passive: The original sentence is in the past ('killed'), and 'merchant' is singular ('was')."
+            },
+            { 
+                q: "The griffin's nest ______ by human soldiers long ago.", 
+                options: ["was destroyed", "is destroyed", "destroyed"], 
+                correct: 0,
+                rule: "Past Passive: It describes an event that happened 'long ago'."
+            },
+            { 
+                q: "To create a weapon by heating and hammering metal is to ______ it.", 
+                options: ["Lure", "Contract", "Forge"], 
+                correct: 2,
+                rule: "Vocab: Blacksmiths forge weapons in the fire."
+            },
+            { 
+                q: "Transform into Passive: 'Witchers drink potions.' -> 'Potions ______ by Witchers.'", 
+                options: ["was drunk", "are drank", "are drunk"], 
+                correct: 2,
+                rule: "Present Passive: The original sentence is present ('drink'), and 'Potions' is plural ('are drunk')."
+            },
+            { 
+                q: "Who is the Wild Hunt looking for?", 
+                options: ["Geralt of Rivia", "The Noonwraith", "Ciri, because of her Elder Blood"], 
+                correct: 2,
+                rule: "Lore: The spectral riders want Ciri's immense power."
+            },
+            { 
+                q: "The physical body of a wraith ______ forced to appear using a magic sign.", 
+                options: ["must be", "are", "must"], 
+                correct: 0,
+                rule: "Passive with Modals: Modal (must) + be + past participle (forced)."
+            }
+        ];
+
+        let currentTrial = 0;
+        let score = 0;
+        let isAnimating = false;
+
+        function renderTrial() {
+            const container = document.getElementById('quiz-container');
+            const data = quizData[currentTrial];
+            
+            // Atualizar Progresso
+            const progress = ((currentTrial) / quizData.length) * 100;
+            document.getElementById('progress-bar').style.width = progress + '%';
+            document.getElementById('trial-counter').innerText = `Contract ${currentTrial + 1} of ${quizData.length}`;
+
+            const optionsHtml = data.options.map((opt, i) => `
+                <button class="option-btn" onclick="checkAnswer(${i}, this)">
+                    <span class="text-goldMedallion font-epic text-xl border-r border-goldMedallion/30 pr-5 mr-3">${String.fromCharCode(65 + i)}</span>
+                    <span class="flex-1 text-gray-200">${opt}</span>
+                    <i class="fas fa-check hidden status-icon-correct text-3xl drop-shadow-[0_0_10px_#c2a153]"></i>
+                    <i class="fas fa-times hidden status-icon-wrong text-3xl drop-shadow-[0_0_10px_#9e0000]"></i>
+                </button>
+            `).join('');
+
+            container.innerHTML = `
+                <div class="trial-card active">
+                    <div class="panel-tavern p-8 md:p-14">
+                        <div class="mb-10 border-b border-gray-700/50 pb-8 text-center">
+                            <i class="fas fa-skull text-5xl text-witcherRed mb-6 drop-shadow-[0_0_15px_rgba(158,0,0,0.5)]"></i>
+                            <h2 class="text-2xl md:text-4xl text-white font-lore leading-relaxed italic">"${data.q}"</h2>
+                        </div>
+                        <div class="options-list space-y-4">
+                            ${optionsHtml}
+                        </div>
+                        <div class="feedback-box hidden mt-10 bg-black/90 p-6 border-l-4 border-l-goldMedallion rounded shadow-inner">
+                            <p class="text-sm font-epic uppercase tracking-widest text-goldMedallion mb-2"><i class="fas fa-book-open mr-2"></i> Witcher's Notes:</p>
+                            <p class="text-xl text-gray-300 font-lore rule-text leading-relaxed font-light"></p>
+                        </div>
+                    </div>
+                </div>
+            `;
+            isAnimating = false;
+        }
+
+        function checkAnswer(index, btnElement) {
+            if (isAnimating) return;
+            isAnimating = true;
+
+            const data = quizData[currentTrial];
+            const allBtns = document.querySelectorAll('.option-btn');
+            const feedbackBox = document.querySelector('.feedback-box');
+            const ruleText = document.querySelector('.rule-text');
+            
+            // Desativar botões
+            allBtns.forEach(b => {
+                b.style.pointerEvents = 'none';
+                b.classList.add('opacity-50');
+            });
+
+            btnElement.classList.remove('opacity-50');
+
+            if (index === data.correct) {
+                btnElement.classList.add('correct', 'opacity-100');
+                btnElement.querySelector('.status-icon-correct').classList.remove('hidden');
+                score++;
+                
+                feedbackBox.classList.remove('hidden');
+                feedbackBox.style.borderLeftColor = '#c2a153';
+                ruleText.innerHTML = `<span class="text-goldMedallion font-bold font-epic tracking-widest uppercase">Contract Successful!</span><br>${data.rule}`;
+                
+                setTimeout(advanceTrial, 2500);
+            } else {
+                btnElement.classList.add('wrong', 'opacity-100');
+                btnElement.querySelector('.status-icon-wrong').classList.remove('hidden');
+                
+                // Destacar resposta certa
+                allBtns[data.correct].classList.remove('opacity-50');
+                allBtns[data.correct].classList.add('correct');
+                
+                feedbackBox.classList.remove('hidden');
+                feedbackBox.style.borderLeftColor = '#9e0000';
+                ruleText.innerHTML = `<span class="text-witcherRed font-bold font-epic tracking-widest uppercase">Critical Strike Taken!</span><br>${data.rule}`;
+
+                setTimeout(advanceTrial, 4000); 
+            }
+        }
+
+        function advanceTrial() {
+            currentTrial++;
+            if (currentTrial < quizData.length) {
+                renderTrial();
+            } else {
+                showFinalResult();
+            }
+        }
+
+        function showFinalResult() {
+            document.getElementById('quiz-container').innerHTML = '';
+            document.getElementById('progress-bar').style.width = '100%';
+            document.getElementById('result-screen').classList.remove('hidden');
+            
+            const scoreEl = document.getElementById('final-score');
+            scoreEl.innerText = score;
+            
+            const feedbackMsg = document.getElementById('feedback-message');
+            if (score === 15) {
+                scoreEl.classList.add('text-goldMedallion');
+                feedbackMsg.innerHTML = `"A true master of the Path. The School of the Wolf is proud to call you brother."`;
+            } else if (score >= 10) {
+                scoreEl.classList.add('text-silver');
+                scoreEl.classList.remove('text-goldMedallion');
+                feedbackMsg.innerHTML = `"You survived the hunt, but check your bestiary again before taking on the Wild Hunt."`;
+            } else {
+                scoreEl.classList.add('text-witcherRed');
+                scoreEl.classList.remove('text-goldMedallion');
+                scoreEl.classList.replace('drop-shadow-[0_0_20px_#c2a153]', 'drop-shadow-[0_0_20px_#9e0000]');
+                feedbackMsg.innerHTML = `"The monsters got the better of you. Rest, heal, and study your grammar scrolls before returning to the Path."`;
+            }
+        }
+
+        // --- FUNDO DE CINZAS ---
+        function createEmbers() {
+            const container = document.getElementById('particle-container');
+            if(!container) return;
+            const emberCount = 40;
+            for(let i=0; i<emberCount; i++) {
+                const ember = document.createElement('div');
+                ember.className = 'ember';
+                const size = Math.random() * 4 + 1;
+                ember.style.width = size + 'px';
+                ember.style.height = size + 'px';
+                ember.style.left = Math.random() * 100 + 'vw';
+                ember.style.top = Math.random() * 100 + 'vh';
+                
+                if(Math.random() > 0.7) {
+                    ember.style.backgroundColor = '#ff4d4d';
+                    ember.style.boxShadow = '0 0 8px #ff4d4d';
+                } else if(Math.random() > 0.4) {
+                    ember.style.backgroundColor = '#e5cd82';
+                    ember.style.boxShadow = '0 0 5px #e5cd82';
+                } else {
+                    ember.style.backgroundColor = '#ffffff';
+                    ember.style.opacity = '0.5';
+                }
+
+                ember.style.animationDuration = (Math.random() * 5 + 3) + 's';
+                ember.style.animationDelay = (Math.random() * 5) + 's';
+                container.appendChild(ember);
+            }
+        }
+
+        window.onload = () => {
+            renderTrial();
+            createEmbers();
+        };
+    </script>
+</body>
+</html>
